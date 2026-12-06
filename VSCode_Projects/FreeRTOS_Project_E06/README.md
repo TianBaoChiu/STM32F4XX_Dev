@@ -1,3 +1,5 @@
+> **改到 `VSCode_Projects/F407_Project` 做，這個資料夾不再用。**
+
 # E06 優先權互換（FastBit Exercise 007）
 
 > 題目由訓練系統的「陪練 RTOS 與 MCU 周邊」串放上來。工程已經從 `FreeRTOS_Project_E03` 複製好（專案名稱改成 E06），E03 原本的檔案沒動。task 的內容還是 E03 的三顆 LED，要由你改。
