@@ -26,6 +26,7 @@
 #include "portmacro.h"
 #include "projdefs.h"
 #include "stm32f4xx_hal.h"
+#include "stm32f407xx.h"
 #include "task.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -215,18 +216,25 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOA_CLK_ENABLE();
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
+  // GPIO_InitTypeDef GPIO_InitStruct = {0};
 
-  __HAL_RCC_GPIOF_CLK_ENABLE();                       // ① 開 GPIOF 的 clock
+  // __HAL_RCC_GPIOF_CLK_ENABLE();                       // ① 開 GPIOF 的 clock
+  RCC->AHB1ENR |= (0x1U << 5);
 
-  HAL_GPIO_WritePin(GPIOF, GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8,
-                    GPIO_PIN_SET);                    // ② 先輸出 1：共陽 LED，1 = 滅
+  // HAL_GPIO_WritePin(GPIOF, GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8,
+  //                   GPIO_PIN_SET);                    // ② 先輸出 1：共陽 LED，1 = 滅
 
-  GPIO_InitStruct.Pin   = GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8;
-  GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;        // ③ 推挽輸出
-  GPIO_InitStruct.Pull  = GPIO_NOPULL;                // 輸出腳不需要上拉或下拉
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;        // LED 用低速就夠了
-  HAL_GPIO_Init(GPIOF, &GPIO_InitStruct);             // ④ 套用設定
+  GPIOF->BSRR = (0x7U<< 6); // 先把ODR設為高電位
+
+  GPIOF->MODER &= ~(0x3FU << 12);  //先清空
+  GPIOF->MODER |=(0x15U << 12);  //寫入通用輸出mode
+
+  // GPIO_InitStruct.Pin   = GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8;
+  // GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;        // ③ 推挽輸出
+  // GPIO_InitStruct.Pull  = GPIO_NOPULL;                // 輸出腳不需要上拉或下拉
+  // GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;        // LED 用低速就夠了
+  // HAL_GPIO_Init(GPIOF, &GPIO_InitStruct);             // ④ 套用設定
+
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
