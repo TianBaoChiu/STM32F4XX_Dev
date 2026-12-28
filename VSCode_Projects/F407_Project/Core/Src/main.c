@@ -57,7 +57,7 @@ UART_HandleTypeDef huart1;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 /* USER CODE BEGIN PFP */
-static void task1_handler(void *argument);
+// static void task1_handler(void *argument);
 static void task2_handler(void *argument);
 static void task3_handler(void *argument);
 
@@ -107,16 +107,16 @@ int main(void)
 
   BaseType_t result;
 
-  result = xTaskCreate(
-      task1_handler,                  // Task function
-      "led_green",                // Task 名稱
-      128,                    // Stack depth：128 words
-      (void *)"LED Toggle From led_green",                   // 傳給 Task 的參數
-      tskIDLE_PRIORITY + 2,   // Priority
-      NULL                    // 不需要 Task Handle
-  );
+  // result = xTaskCreate(
+  //     task1_handler,                  // Task function
+  //     "led_green",                // Task 名稱
+  //     128,                    // Stack depth：128 words
+  //     (void *)"LED Toggle From led_green",                   // 傳給 Task 的參數
+  //     tskIDLE_PRIORITY + 2,   // Priority
+  //     NULL                    // 不需要 Task Handle
+  // );
 
-  configASSERT(result == pdPASS);
+  // configASSERT(result == pdPASS);
 
   result = xTaskCreate(
       task2_handler,                  // Task function
@@ -229,6 +229,24 @@ static void MX_GPIO_Init(void)
   GPIOF->MODER &= ~(0x3FU << 12);  //先清空
   GPIOF->MODER |=(0x15U << 12);  //寫入通用輸出mode
 
+  /* ① PA0 輸入：MODER bit 1:0 = ?；PUPDR bit 1:0 = ?（外部已經有 R64 下拉） */
+  GPIOA->MODER &= ~(0x3U << 0);
+  GPIOA->PUPDR &= ~(0x3U << 0);
+
+  /* ② SYSCFG clock：APB2ENR 的哪個 bit？ */
+  RCC->APB2ENR |= (0x1U << 14);
+
+  /* ③ EXTI0 選 PA：EXTICR1 的 bit 3:0 = 0000 */
+  SYSCFG->EXTICR[0] &= ~(0xFU << 0);
+
+  /* ④ EXTI：打開線 0 的中斷，抓上升沿 */
+  EXTI->IMR  |= (0x1U << 0);
+  EXTI->RTSR |= (0x1U << 0);
+
+  /* ⑤ NVIC：優先權 ≥ 5，然後打開 */
+  NVIC_SetPriority(EXTI0_IRQn, 5);
+  NVIC_EnableIRQ(EXTI0_IRQn);
+
   // GPIO_InitStruct.Pin   = GPIO_PIN_6 | GPIO_PIN_7 | GPIO_PIN_8;
   // GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;        // ③ 推挽輸出
   // GPIO_InitStruct.Pull  = GPIO_NOPULL;                // 輸出腳不需要上拉或下拉
@@ -239,20 +257,29 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-static void task1_handler(void *argument)
-{
+// static void task1_handler(void *argument)
+// {
 
-  TickType_t xLastWakeTime = xTaskGetTickCount();
-    for (;;)
+//   TickType_t xLastWakeTime = xTaskGetTickCount();
+//     for (;;)
+//     {
+//         /* 1. 翻轉 green 的腳位 */
+//         HAL_GPIO_TogglePin(GPIOF, GPIO_PIN_7);
+//         /* 2. printf 一行（可以直接印 argument 傳進來的字串） */
+//         printf("%s tick=%lu\r\n", (const char *)argument, (unsigned long)xTaskGetTickCount());
+//         /* 3. HAL_Delay 等 green 的時間 */
+//         //HAL_Delay(1000);
+//         // vTaskDelay(pdMS_TO_TICKS(1000));
+//         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1000));
+//     }
+// }
+void EXTI0_IRQHandler(void)
+{
+    if(EXTI->PR & 0x1U)
     {
-        /* 1. 翻轉 green 的腳位 */
-        HAL_GPIO_TogglePin(GPIOF, GPIO_PIN_7);
-        /* 2. printf 一行（可以直接印 argument 傳進來的字串） */
-        printf("%s tick=%lu\r\n", (const char *)argument, (unsigned long)xTaskGetTickCount());
-        /* 3. HAL_Delay 等 green 的時間 */
-        //HAL_Delay(1000);
-        // vTaskDelay(pdMS_TO_TICKS(1000));
-        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1000));
+      EXTI->PR = (0x1U << 0); //清除PR register
+      // printf("Toggle LED 1 from PA0 buttons\r\n");
+      GPIOF->ODR ^= (0x1U << 7);
     }
 }
 static void task2_handler(void *argument)
@@ -261,7 +288,7 @@ static void task2_handler(void *argument)
     for (;;)
     {
         /* 1. 翻轉 blue 的腳位 */
-        HAL_GPIO_TogglePin(GPIOF, GPIO_PIN_8);
+        // HAL_GPIO_TogglePin(GPIOF, GPIO_PIN_8);
         /* 2. printf 一行（可以直接印 argument 傳進來的字串） */
         printf("%s tick=%lu\r\n", (const char *)argument, (unsigned long)xTaskGetTickCount());
         /* 3. HAL_Delay 等 orangre 的時間 */
@@ -279,17 +306,17 @@ static void task3_handler(void *argument)
 
     for (;;)
     {
-        HAL_GPIO_TogglePin(GPIOF, GPIO_PIN_6);
+        // HAL_GPIO_TogglePin(GPIOF, GPIO_PIN_6);
         printf("%s tick=%lu\r\n", (const char *)argument, (unsigned long)xTaskGetTickCount());
 
         task3_count++;
-        if (task3_count == 3)      // 只有第 3 圈卡住
-        {
-            while ((xTaskGetTickCount() - xLastWakeTime) < 50)
-            {
-                /* 忙等：模擬工作做太久，不讓出 CPU 去 block */
-            }
-        }
+        // if (task3_count == 3)      // 只有第 3 圈卡住
+        // {
+        //     while ((xTaskGetTickCount() - xLastWakeTime) < 50)
+        //     {
+        //         /* 忙等：模擬工作做太久，不讓出 CPU 去 block */
+        //     }
+        // }
 
         printf("red call DelayUntil tick=%lu\r\n", (unsigned long)xTaskGetTickCount());
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(400));
